@@ -96,7 +96,22 @@ class WallpaperEnginePlugin extends Plugin {
       const bg = document.getElementById("wpgl-bg");
       if (bg) bg.remove();
       if (this.ui && this.ui.root) this.ui.root.remove();
-      document.documentElement.classList.remove("wpgl-on");
+      document.documentElement.classList.remove("wpgl-on", "wpgl-auto", "wpgl-clear");
+      const st = document.documentElement.style;
+      [
+        "--wpgl-fg",
+        "--wpgl-fg-soft",
+        "--wpgl-panel",
+        "--wpgl-panel-hover",
+        "--wpgl-accent",
+        "--wpgl-shadow",
+        "--wpgl-fg-dock",
+        "--wpgl-shadow-dock",
+        "--wpgl-panel-dock",
+        "--wpgl-fg-bar",
+        "--wpgl-shadow-bar",
+        "--wpgl-panel-bar",
+      ].forEach((k) => st.removeProperty(k));
       document.body.classList.remove("wpgl-panel-open");
     } catch (e) {
       console.warn("[wallpaper-engine] unload error", e);
