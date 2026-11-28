@@ -15,6 +15,8 @@ const DEFAULTS = {
   opacity: 0.65,
   scrim: 0.25,
   clearMode: false,
+  autoContrast: true,
+  contrastStrength: 0.75,
   blur: 18,
   glass: 0.55,
   veil: 0.28,
@@ -74,7 +76,7 @@ class WallpaperEnginePlugin extends Plugin {
   }
 
   get version() {
-    return "0.2.0";
+    return "0.3.0";
   }
 
   get serverUrl() {
@@ -122,6 +124,7 @@ class WallpaperEnginePlugin extends Plugin {
     const scripts = [
       ["lib/webwallgl.global.min.js", () => !!window.WebWallGL],
       ["lib/wp-core.js", () => !!window.WPCore],
+      ["lib/wp-adaptive.js", () => !!window.WPAdaptive],
       ["lib/wp-ui.js", () => !!window.WPUI],
     ];
     for (const [rel, loaded] of scripts) {
@@ -245,6 +248,7 @@ class WallpaperEnginePlugin extends Plugin {
         }
       }
       this.bg.classList.remove("wpgl-loading");
+      this.analyzeWallpaper(item);
       if (this.ui) {
         this.ui.syncFooter();
         this.ui.render();
@@ -273,6 +277,7 @@ class WallpaperEnginePlugin extends Plugin {
   stop() {
     this._playToken += 1;
     this.destroyInstance();
+    this.clearAuto();
     this.currentId = null;
     this.settings.lastId = null;
     this.paused = false;
@@ -309,6 +314,92 @@ class WallpaperEnginePlugin extends Plugin {
     }
   }
 
+  // ------------------------------------------------------------ 智能配色
+
+  async analyzeWallpaper(item) {
+    if (!item || this.settings.autoContrast === false) {
+      this.clearAuto();
+      return;
+    }
+    let metrics = null;
+    if (item.preview) {
+      const url = `${this.serverUrl}/${encodeURIComponent(item.id)}/${encodeURIComponent(item.preview)}`;
+      try {
+        metrics = await WPAdaptive.analyze(url);
+      } catch (e) {
+        console.warn("[wallpaper-engine] adaptive: preview analyze failed", e);
+      }
+    }
+    if (!metrics && this.stage) {
+      try {
+        const canvas = this.stage.querySelector("canvas");
+        if (canvas) metrics = WPAdaptive.analyzeCanvas(canvas);
+      } catch (e) {
+        /* 画布被污染时忽略 */
+      }
+    }
+    if (!metrics) {
+      this.clearAuto();
+      return;
+    }
+    this._autoMetrics = metrics;
+    this.applyAuto();
+  }
+
+  applyAuto() {
+    if (!window.WPAdaptive || this.settings.autoContrast === false || !this._autoMetrics) {
+      this.clearAuto();
+      return;
+    }
+    const m = this._autoMetrics;
+    const strength = Number(this.settings.contrastStrength);
+    const t = WPAdaptive.targets(m.center || m.all, strength);
+    const tl = WPAdaptive.targets(m.left || m.all, strength);
+    const tt = WPAdaptive.targets(m.top || m.all, strength);
+    if (!t) {
+      this.clearAuto();
+      return;
+    }
+    const st = document.documentElement.style;
+    st.setProperty("--wpgl-fg", t.fg);
+    st.setProperty("--wpgl-fg-soft", t.fgSoft);
+    st.setProperty("--wpgl-panel", t.panel);
+    st.setProperty("--wpgl-panel-hover", t.panelHover);
+    st.setProperty("--wpgl-accent", t.accent);
+    st.setProperty("--wpgl-shadow", t.shadow);
+    st.setProperty("--wpgl-fg-dock", tl.fg);
+    st.setProperty("--wpgl-shadow-dock", tl.shadow);
+    st.setProperty("--wpgl-panel-dock", tl.panel);
+    st.setProperty("--wpgl-fg-bar", tt.fg);
+    st.setProperty("--wpgl-shadow-bar", tt.shadow);
+    st.setProperty("--wpgl-panel-bar", tt.panel);
+    this._autoScrim = Math.max(t.autoScrim, tl.autoScrim, tt.autoScrim);
+    document.documentElement.classList.add("wpgl-auto");
+    this.applyLook();
+  }
+
+  clearAuto() {
+    this._autoMetrics = null;
+    this._autoScrim = 0;
+    document.documentElement.classList.remove("wpgl-auto");
+    const st = document.documentElement.style;
+    [
+      "--wpgl-fg",
+      "--wpgl-fg-soft",
+      "--wpgl-panel",
+      "--wpgl-panel-hover",
+      "--wpgl-accent",
+      "--wpgl-shadow",
+      "--wpgl-fg-dock",
+      "--wpgl-shadow-dock",
+      "--wpgl-fg-bar",
+      "--wpgl-shadow-bar",
+      "--wpgl-panel-dock",
+      "--wpgl-panel-bar",
+    ].forEach((k) => st.removeProperty(k));
+    if (this.bg) this.applyLook();
+  }
+
   // ------------------------------------------------------------ 外观
 
   applyLook() {
@@ -316,7 +407,8 @@ class WallpaperEnginePlugin extends Plugin {
     const rootStyle = document.documentElement.style;
     const dark = document.documentElement.getAttribute("data-theme-mode") !== "light";
     const clear = s.clearMode === true;
-    rootStyle.setProperty("--wpgl-scrim", clear ? "0" : String(s.scrim));
+    const scrim = clear ? 0 : Math.max(Number(s.scrim) || 0, Number(this._autoScrim) || 0);
+    rootStyle.setProperty("--wpgl-scrim", String(scrim));
     rootStyle.setProperty("--wpgl-blur", clear ? "0px" : `${s.blur}px`);
     rootStyle.setProperty("--wpgl-glass", clear ? "0" : String(s.glass));
     rootStyle.setProperty("--wpgl-veil", clear ? "0" : String(s.veil));
@@ -330,6 +422,16 @@ class WallpaperEnginePlugin extends Plugin {
     const s = this.settings;
     if (["opacity", "scrim", "blur", "glass", "veil", "clearMode", "transparentUI"].includes(key)) {
       this.applyLook();
+    }
+    if (key === "autoContrast") {
+      if (s.autoContrast === false) this.clearAuto();
+      else {
+        const item = this.items.find((it) => it.id === this.currentId);
+        if (item) this.analyzeWallpaper(item);
+      }
+    }
+    if (key === "contrastStrength" && s.autoContrast !== false) {
+      this.applyAuto();
     }
     if (key === "fit" && this.instance) this.instance.setFit(s.fit);
     if (key === "fps" && this.instance) this.instance.setFps(Number(s.fps));

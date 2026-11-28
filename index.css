@@ -180,6 +180,56 @@ html.wpgl-clear .b3-typography p {
   background: transparent !important;
 }
 
+/* 智能配色：按壁纸明暗自动调文字颜色 / 衬底 / 强调色 */
+html.wpgl-auto .protyle-wysiwyg,
+html.wpgl-auto .protyle-title__input,
+html.wpgl-auto .protyle-breadcrumb {
+  color: var(--wpgl-fg, inherit) !important;
+  text-shadow: var(--wpgl-shadow, none);
+}
+
+html.wpgl-auto .toolbar,
+html.wpgl-auto .layout-tab-bar {
+  background: var(--wpgl-panel-bar, rgba(10, 12, 16, 0.55)) !important;
+}
+
+html.wpgl-auto .layout__dockl,
+html.wpgl-auto .layout__dockr,
+html.wpgl-auto .dock {
+  background: var(--wpgl-panel-dock, rgba(10, 12, 16, 0.55)) !important;
+}
+
+html.wpgl-auto .toolbar,
+html.wpgl-auto .layout-tab-bar .item__text {
+  color: var(--wpgl-fg-bar, var(--wpgl-fg, inherit)) !important;
+  text-shadow: var(--wpgl-shadow-bar, var(--wpgl-shadow, none));
+}
+
+html.wpgl-auto .dock,
+html.wpgl-auto .dock .b3-list-item__text,
+html.wpgl-auto .layout__dockl .b3-list-item__text,
+html.wpgl-auto .layout__dockr .b3-list-item__text,
+html.wpgl-auto .sy__file .b3-list-item__text {
+  color: var(--wpgl-fg-dock, var(--wpgl-fg, inherit)) !important;
+  text-shadow: var(--wpgl-shadow-dock, var(--wpgl-shadow, none));
+}
+
+html.wpgl-auto .protyle-wysiwyg [data-node-id].p,
+html.wpgl-auto .b3-typography p {
+  background: var(--wpgl-panel, rgba(0, 0, 0, 0.18)) !important;
+}
+
+html.wpgl-auto .protyle-wysiwyg [data-node-id].p:hover,
+html.wpgl-auto .b3-typography p:hover {
+  background: var(--wpgl-panel-hover, rgba(0, 0, 0, 0.28)) !important;
+}
+
+html.wpgl-auto .protyle-wysiwyg [data-node-id][data-type="NodeHeading"],
+html.wpgl-auto .protyle-title__input,
+html.wpgl-auto .protyle-wysiwyg a {
+  color: var(--wpgl-accent, inherit) !important;
+}
+
 /* 面板打开时轻微压暗思源本体，让面板更聚焦 */
 html.wpgl-on body.wpgl-panel-open #layouts {
   filter: saturate(0.85) brightness(0.9);
